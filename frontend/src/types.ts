@@ -1,75 +1,67 @@
-export type Modality = 'Remoto' | 'Híbrido' | 'Presencial';
-export type Seniority = 'Estágio' | 'Júnior' | 'Pleno' | 'Sênior';
-export type ContractType = 'CLT' | 'PJ' | 'Estágio' | 'Temporário';
-export type Area = 'Tecnologia' | 'Design' | 'Administrativo' | 'Comercial' | 'Financeiro' | 'Operações';
+export type ModeloTrabalho = 'Presencial' | 'Híbrido' | 'Remoto';
+export type VagaStatus = 'Aberta' | 'Encerrada';
 
-export type JobStatus = 'Ativa' | 'Pausada' | 'Encerrada';
-export type TicketStatus = 'Aberto' | 'Resolvido';
-export type TicketCategory = 'Dúvida sobre Vaga' | 'Problema Técnico' | 'Cadastro/Perfil';
-export type TicketPriority = 'Normal' | 'Alta';
-export type EntityStatus = 'Ativo' | 'Pendente' | 'Suspenso';
-
-export interface Job {
-  id: string;
-  title: string;
-  company: string;
-  companyArea: string;
-  city: string;
-  state: string;
-  modality: Modality;
-  seniority: Seniority;
-  contractType: ContractType;
-  area: Area;
-  salaryMin: number;
-  salaryMax: number;
-  skills: string[];
-  description: string;
-  responsibilities: string[];
-  requirements: string[];
-  benefits: string[];
-  postedDaysAgo: number;
-  postedDate: string;
-  status: JobStatus;
-  applicantCount: number;
-  employerId: string;
+/**
+ * Modelo espelhado da tabela `vagas` em `backend/database/pi_vagas.sql`
+ * e dos formulários/tabelas de `backend/vagas.php`.
+ */
+export interface Vaga {
+  id: number;
+  titulo: string;
+  modelo: ModeloTrabalho;
+  salario: number | null;
+  descricao: string;
+  status: VagaStatus;
 }
 
-export interface SupportTicket {
-  id: string;
-  ticketCode: string;
-  subject: string;
-  category: TicketCategory;
-  priority: TicketPriority;
-  message: string;
-  createdDate: string;
-  lastUpdate: string;
-  status: TicketStatus;
+export interface VagaPayload {
+  id?: number;
+  titulo: string;
+  modelo: ModeloTrabalho;
+  salario: number | null;
+  descricao: string;
+  status: VagaStatus;
 }
 
-export interface Company {
-  id: string;
-  name: string;
+/**
+ * Modelo espelhado da tabela `empresas` em `backend/database/pi_vagas.sql`
+ * e dos formulários/tabelas de `backend/cadastro.php` e `backend/empresas.php`.
+ */
+export interface Empresa {
+  id: number;
+  razao_social: string;
   cnpj: string;
-  sector: string;
-  size: string;
-  city: string;
-  state: string;
-  website: string;
-  about: string;
-  status: EntityStatus;
-  jobCount: number;
-}
-
-export interface AuditEntry {
-  id: string;
-  type: 'vaga' | 'cadastro' | 'chamado';
-  text: string;
-  time: string;
-}
-
-export interface User {
-  id: string;
-  name: string;
   email: string;
-  companyId: string;
+  telefone: string;
+}
+
+export interface CadastroEmpresaPayload {
+  razao_social: string;
+  cnpj: string;
+  email: string;
+  telefone: string;
+  senha: string;
+}
+
+export interface SessionUser {
+  id?: number;
+  razao_social: string;
+  email: string;
+  cnpj?: string;
+  telefone?: string;
+}
+
+/**
+ * Contrato JSON de `backend/chatbot_api.php`.
+ */
+export interface ChatbotResponse {
+  resposta: string;
+  preencherFormulario?: CadastroEmpresaPayload | null;
+  cadastroConcluido?: boolean;
+}
+
+export interface ChatMessage {
+  id: string;
+  sender: 'usuario' | 'bot';
+  text: string;
 }

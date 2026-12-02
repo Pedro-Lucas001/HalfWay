@@ -20,7 +20,7 @@ export function Badge({ variant = 'neutral', children, className = '' }: { varia
 
 export function statusVariant(status: string): Variant {
   const s = status.toLowerCase();
-  if (['ativa', 'aprovado', 'contratado', 'ativo', 'resolvido'].includes(s)) return 'green';
+  if (['aberta', 'ativa', 'aprovado', 'contratado', 'ativo', 'resolvido'].includes(s)) return 'green';
   if (['em análise', 'em analise', 'pendente', 'enviado', 'pausada'].includes(s)) return 'amber';
   if (['entrevista', 'destaque', 'proposta'].includes(s)) return 'blue';
   if (['encerrada', 'recusada', 'suspenso', 'aberto'].includes(s)) return 'red';

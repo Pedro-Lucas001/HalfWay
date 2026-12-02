@@ -8,10 +8,20 @@ import { CriarNovaVaga } from './views/CriarNovaVaga';
 import { SuaEmpresa } from './views/SuaEmpresa';
 import { QuemSomos } from './views/QuemSomos';
 import { Configuracoes } from './views/Configuracoes';
+import { Loader2 } from 'lucide-react';
 
 function AppContent() {
-  const { user } = useApp();
+  const { user, initializing } = useApp();
   const [page, setPage] = useState<Page>('visualizar-vagas');
+
+  if (initializing) {
+    return (
+      <div className="min-h-screen bg-canvas flex flex-col items-center justify-center gap-3 text-navy">
+        <Loader2 size={28} className="animate-spin text-slate" />
+        <p className="text-sm font-medium text-tsecondary">Conectando ao backend...</p>
+      </div>
+    );
+  }
 
   if (!user) {
     return (
@@ -24,12 +34,18 @@ function AppContent() {
 
   function renderPage() {
     switch (page) {
-      case 'visualizar-vagas': return <VisualizarVagas goToCriarVaga={() => setPage('criar-vaga')} />;
-      case 'criar-vaga': return <CriarNovaVaga goToVisualizar={() => setPage('visualizar-vagas')} />;
-      case 'sua-empresa': return <SuaEmpresa />;
-      case 'quem-somos': return <QuemSomos />;
-      case 'configuracoes': return <Configuracoes />;
-      default: return <VisualizarVagas goToCriarVaga={() => setPage('criar-vaga')} />;
+      case 'visualizar-vagas':
+        return <VisualizarVagas goToCriarVaga={() => setPage('criar-vaga')} />;
+      case 'criar-vaga':
+        return <CriarNovaVaga goToVisualizar={() => setPage('visualizar-vagas')} />;
+      case 'sua-empresa':
+        return <SuaEmpresa />;
+      case 'quem-somos':
+        return <QuemSomos />;
+      case 'configuracoes':
+        return <Configuracoes />;
+      default:
+        return <VisualizarVagas goToCriarVaga={() => setPage('criar-vaga')} />;
     }
   }
 

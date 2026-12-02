@@ -4,8 +4,11 @@ import { useApp } from '../store';
 import { Logo } from './Logo';
 
 type Page =
-  | 'visualizar-vagas' | 'criar-vaga' | 'sua-empresa'
-  | 'quem-somos' | 'configuracoes';
+  | 'visualizar-vagas'
+  | 'criar-vaga'
+  | 'sua-empresa'
+  | 'quem-somos'
+  | 'configuracoes';
 
 interface NavProps {
   page: Page;
@@ -15,7 +18,7 @@ interface NavProps {
 const subNavs: { id: Page; label: string }[] = [
   { id: 'visualizar-vagas', label: 'Visualizar Vagas' },
   { id: 'criar-vaga', label: 'Criar Nova Vaga' },
-  { id: 'sua-empresa', label: 'Sua Empresa' },
+  { id: 'sua-empresa', label: 'Empresas' },
 ];
 
 const topLinks: { id: Page; label: string }[] = [
@@ -25,15 +28,22 @@ const topLinks: { id: Page; label: string }[] = [
 ];
 
 export function Navbar({ page, setPage }: NavProps) {
-  const { user, companies, logout } = useApp();
+  const { user, logout } = useApp();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [avatarOpen, setAvatarOpen] = useState(false);
 
-  const company = companies.find((c) => c.id === user?.companyId);
+  const displayName = user?.razao_social || 'Empresa';
+  const initials = displayName.slice(0, 2).toUpperCase();
 
   function navTo(p: Page) {
     setPage(p);
     setMobileOpen(false);
+  }
+
+  async function handleLogout() {
+    setAvatarOpen(false);
+    setMobileOpen(false);
+    await logout();
   }
 
   return (
@@ -65,22 +75,54 @@ export function Navbar({ page, setPage }: NavProps) {
                 className="flex items-center gap-2 pl-2 pr-1 py-1 rounded-btn hover:bg-hover transition-colors"
               >
                 <div className="w-8 h-8 rounded-full bg-slate text-ivory flex items-center justify-center text-xs font-bold">
-                  {user?.name.slice(0, 2).toUpperCase() ?? '??'}
+                  {initials}
                 </div>
-                <span className="text-xs font-medium text-navy max-w-[140px] truncate hidden md:block">{user?.name}</span>
+                <span className="text-xs font-medium text-navy max-w-[160px] truncate hidden md:block">
+                  {displayName}
+                </span>
                 <ChevronDown size={14} className="text-tmuted" />
               </button>
               {avatarOpen && (
                 <>
                   <div className="fixed inset-0 z-10" onClick={() => setAvatarOpen(false)} />
-                  <div className="absolute right-0 mt-2 w-56 bg-ivory border border-taupe rounded-card shadow-soft py-2 z-20 anim-slide-up">
+                  <div className="absolute right-0 mt-2 w-60 bg-ivory border border-taupe rounded-card shadow-soft py-2 z-20 anim-slide-up">
                     <div className="px-4 py-2 border-b border-taupe">
-                      <p className="text-sm font-semibold text-navy truncate">{user?.name}</p>
-                      <p className="text-xs text-tmuted truncate">{company?.name ?? user?.email}</p>
+                      <p className="text-sm font-semibold text-navy truncate">{displayName}</p>
+                      {user?.email && (
+                        <p className="text-xs text-tmuted truncate">{user.email}</p>
+                      )}
                     </div>
-                    <button onClick={() => { navTo('configuracoes'); setAvatarOpen(false); }} className="w-full text-left px-4 py-2 text-sm text-tsecondary hover:bg-hover transition-colors">Configurações</button>
-                    <button onClick={() => { navTo('quem-somos'); setAvatarOpen(false); }} className="w-full text-left px-4 py-2 text-sm text-tsecondary hover:bg-hover transition-colors">Quem nós somos?</button>
-                    <button onClick={() => { logout(); setAvatarOpen(false); }} className="w-full text-left px-4 py-2 text-sm text-stred-text hover:bg-stred-bg/40 transition-colors flex items-center gap-2">
+                    <button
+                      onClick={() => {
+                        navTo('sua-empresa');
+                        setAvatarOpen(false);
+                      }}
+                      className="w-full text-left px-4 py-2 text-sm text-tsecondary hover:bg-hover transition-colors"
+                    >
+                      Empresas
+                    </button>
+                    <button
+                      onClick={() => {
+                        navTo('configuracoes');
+                        setAvatarOpen(false);
+                      }}
+                      className="w-full text-left px-4 py-2 text-sm text-tsecondary hover:bg-hover transition-colors"
+                    >
+                      Configurações
+                    </button>
+                    <button
+                      onClick={() => {
+                        navTo('quem-somos');
+                        setAvatarOpen(false);
+                      }}
+                      className="w-full text-left px-4 py-2 text-sm text-tsecondary hover:bg-hover transition-colors"
+                    >
+                      Quem nós somos?
+                    </button>
+                    <button
+                      onClick={() => void handleLogout()}
+                      className="w-full text-left px-4 py-2 text-sm text-stred-text hover:bg-stred-bg/40 transition-colors flex items-center gap-2"
+                    >
                       <LogOut size={14} /> Sair da conta
                     </button>
                   </div>
@@ -89,7 +131,11 @@ export function Navbar({ page, setPage }: NavProps) {
             </div>
 
             {/* Mobile menu button */}
-            <button onClick={() => setMobileOpen(!mobileOpen)} className="lg:hidden p-2 text-navy hover:bg-hover rounded-btn transition-colors" aria-label="Menu">
+            <button
+              onClick={() => setMobileOpen(!mobileOpen)}
+              className="lg:hidden p-2 text-navy hover:bg-hover rounded-btn transition-colors"
+              aria-label="Menu"
+            >
               {mobileOpen ? <X size={22} /> : <Menu size={22} />}
             </button>
           </div>
@@ -133,21 +179,30 @@ export function Navbar({ page, setPage }: NavProps) {
           <div className="absolute right-0 top-0 bottom-0 w-72 bg-ivory shadow-soft border-l border-taupe anim-slide-right overflow-y-auto pb-20">
             <div className="flex items-center justify-between px-5 py-4 border-b border-taupe">
               <Logo onClick={() => navTo('visualizar-vagas')} />
-              <button onClick={() => setMobileOpen(false)} className="text-tmuted"><X size={20} /></button>
+              <button onClick={() => setMobileOpen(false)} className="text-tmuted">
+                <X size={20} />
+              </button>
             </div>
             <div className="px-5 py-4 space-y-1">
               <p className="text-xs font-bold text-tmuted uppercase tracking-wide mb-2">Navegação</p>
               {topLinks.map((l) => (
-                <button key={l.id} onClick={() => navTo(l.id)} className={`block w-full text-left px-3 py-2 text-sm font-medium rounded-btn transition-colors ${page === l.id ? 'bg-hover text-navy' : 'text-tsecondary hover:bg-hover/60'}`}>
+                <button
+                  key={l.id}
+                  onClick={() => navTo(l.id)}
+                  className={`block w-full text-left px-3 py-2 text-sm font-medium rounded-btn transition-colors ${page === l.id ? 'bg-hover text-navy' : 'text-tsecondary hover:bg-hover/60'}`}
+                >
                   {l.label}
                 </button>
               ))}
             </div>
             <div className="px-5 py-4 border-t border-taupe">
               <p className="text-xs font-bold text-tmuted uppercase tracking-wide mb-2">Conta</p>
-              <p className="text-sm font-semibold text-navy">{user?.name}</p>
-              <p className="text-xs text-tmuted truncate">{company?.name ?? user?.email}</p>
-              <button onClick={() => { logout(); setMobileOpen(false); }} className="mt-3 w-full text-left px-3 py-2 text-sm font-medium text-stred-text hover:bg-stred-bg/40 rounded-btn transition-colors flex items-center gap-2">
+              <p className="text-sm font-semibold text-navy">{displayName}</p>
+              {user?.email && <p className="text-xs text-tmuted truncate">{user.email}</p>}
+              <button
+                onClick={() => void handleLogout()}
+                className="mt-3 w-full text-left px-3 py-2 text-sm font-medium text-stred-text hover:bg-stred-bg/40 rounded-btn transition-colors flex items-center gap-2"
+              >
                 <LogOut size={14} /> Sair da conta
               </button>
             </div>
