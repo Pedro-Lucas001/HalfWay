@@ -141,10 +141,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             chatInput.value = '';
 
             try {
-                const res = await fetch('chatbot_api.php', {
+                const res = await fetch('http://127.0.0.1:5000/chat', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ mensagem: texto })
+                    body: JSON.stringify({ mensagem: texto, sessao_id: '<?= session_id() ?>' })
                 });
                 const data = await res.json();
                 adicionarMensagem(data.resposta, 'bot');
