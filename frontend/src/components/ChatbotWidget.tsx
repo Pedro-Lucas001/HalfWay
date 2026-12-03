@@ -1,24 +1,39 @@
 import { useEffect, useRef, useState } from 'react';
 import { Bot, MessageCircle, Send, X } from 'lucide-react';
 import { enviarMensagemChatbot } from '../services/api';
-import type { CadastroEmpresaPayload, ChatMessage } from '../types';
+import type { CadastroEmpresaPayload, ChatbotContext, ChatMessage } from '../types';
 
 interface ChatbotWidgetProps {
-  onFillForm: (dados: CadastroEmpresaPayload) => void;
-  onRegistrationComplete: (email?: string) => void;
+  contexto?: ChatbotContext;
+  onFillForm?: (dados: CadastroEmpresaPayload) => void;
+  onRegistrationComplete?: (email?: string) => void;
+  onVagasUpdated?: () => void | Promise<void>;
 }
 
-const INITIAL_MESSAGE: ChatMessage = {
-  id: 'welcome',
-  sender: 'bot',
-  text: 'Olá! Sou o assistente de cadastro. Vou te guiar pelas perguntas necessárias.\n\n1. Qual é a **Razão Social** da sua empresa?',
-};
+function getInitialMessage(autenticado: boolean, razaoSocial?: string): ChatMessage {
+  if (autenticado) {
+    return {
+      id: 'welcome-auth',
+      sender: 'bot',
+      text:
+        `Olá${razaoSocial ? `, **${razaoSocial}**` : ''}! Sou o assistente virtual em Python do **HalfWay**.\n\n` +
+        'Posso listar suas vagas, publicar uma nova vaga passo a passo, encerrar/reabrir vagas ou gerar um resumo do banco.',
+    };
+  }
+  return {
+    id: 'welcome-guest',
+    sender: 'bot',
+    text:
+      'Olá! Sou o assistente virtual em Python do **HalfWay**. Vou te guiar no cadastro da sua empresa ou consultar vagas abertas.\n\n' +
+      '1️⃣ Qual é a **Razão Social** da sua empresa?',
+  };
+}
 
-const QUICK_REPLIES = [
-  { label: 'Quais dados?', message: 'Quais dados são obrigatórios?' },
-  { label: 'É gratuito?', message: 'O cadastro é gratuito?' },
-  { label: 'Reiniciar', message: 'Reiniciar' },
-];
+function getDefaultQuickReplies(autenticado: boolean): string[] {
+  return autenticado
+    ? ['Minhas vagas', 'Criar vaga', 'Resumo', 'Ajuda']
+    : ['Cadastrar empresa', 'Vagas abertas', 'Quais dados?', 'É gratuito?'];
+}
 
 function FormattedText({ text }: { text: string }) {
   const lines = text.split('\n');
@@ -45,13 +60,31 @@ function FormattedText({ text }: { text: string }) {
   );
 }
 
-export function ChatbotWidget({ onFillForm, onRegistrationComplete }: ChatbotWidgetProps) {
+export function ChatbotWidget({
+  contexto,
+  onFillForm,
+  onRegistrationComplete,
+  onVagasUpdated,
+}: ChatbotWidgetProps) {
+  const autenticado = Boolean(contexto?.autenticado);
+  const razaoSocial = contexto?.empresa_razao_social;
+
   const [open, setOpen] = useState(false);
-  const [messages, setMessages] = useState<ChatMessage[]>([INITIAL_MESSAGE]);
+  const [messages, setMessages] = useState<ChatMessage[]>(() => [
+    getInitialMessage(autenticado, razaoSocial),
+  ]);
+  const [quickReplies, setQuickReplies] = useState<string[]>(() =>
+    getDefaultQuickReplies(autenticado),
+  );
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
   const lastFilledEmailRef = useRef<string | undefined>(undefined);
   const endRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    setMessages([getInitialMessage(autenticado, razaoSocial)]);
+    setQuickReplies(getDefaultQuickReplies(autenticado));
+  }, [autenticado, razaoSocial]);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -69,25 +102,33 @@ export function ChatbotWidget({ onFillForm, onRegistrationComplete }: ChatbotWid
     setSending(true);
 
     try {
-      const data = await enviarMensagemChatbot(clean);
+      const data = await enviarMensagemChatbot(clean, contexto);
       setMessages((prev) => [
         ...prev,
         { id: `b-${Date.now()}`, sender: 'bot', text: data.resposta },
       ]);
 
-      if (data.preencherFormulario) {
+      if (data.sugestoes && data.sugestoes.length > 0) {
+        setQuickReplies(data.sugestoes);
+      }
+
+      if (data.preencherFormulario && onFillForm) {
         lastFilledEmailRef.current = data.preencherFormulario.email;
         onFillForm(data.preencherFormulario);
       }
 
-      if (data.cadastroConcluido) {
+      if (data.cadastroConcluido && onRegistrationComplete) {
         onRegistrationComplete(lastFilledEmailRef.current);
+      }
+
+      if (data.vagasAtualizadas && onVagasUpdated) {
+        await onVagasUpdated();
       }
     } catch (err) {
       const fallback =
         err instanceof Error && err.message
-          ? `Erro ao conectar com o chatbot: ${err.message}`
-          : 'Erro ao conectar com o servidor do chatbot.';
+          ? `Não foi possível falar com o chatbot Python: ${err.message}\nVerifique se \`python chatbot/app.py\` está rodando.`
+          : 'Erro ao conectar com o servidor Python do chatbot.';
       setMessages((prev) => [
         ...prev,
         { id: `err-${Date.now()}`, sender: 'bot', text: fallback },
@@ -107,18 +148,21 @@ export function ChatbotWidget({ onFillForm, onRegistrationComplete }: ChatbotWid
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="fixed bottom-5 right-5 z-50 inline-flex items-center gap-2 rounded-full bg-navy px-4 py-3 text-sm font-semibold text-ivory shadow-soft hover:bg-navy-hover transition-all active:scale-[0.98]"
+        className="fixed bottom-20 md:bottom-5 right-5 z-50 inline-flex items-center gap-2 rounded-full bg-navy px-4 py-3 text-sm font-semibold text-ivory shadow-soft hover:bg-navy-hover transition-all active:scale-[0.98]"
       >
         <MessageCircle size={18} />
         Assistente Virtual
       </button>
 
       {open && (
-        <div className="fixed bottom-20 right-5 z-50 w-[calc(100vw-2.5rem)] max-w-sm rounded-card border border-taupe bg-ivory shadow-soft flex flex-col overflow-hidden anim-slide-up">
+        <div className="fixed bottom-36 md:bottom-20 right-5 z-50 w-[calc(100vw-2.5rem)] max-w-sm rounded-card border border-taupe bg-ivory shadow-soft flex flex-col overflow-hidden anim-slide-up">
           <div className="flex items-center justify-between bg-navy px-4 py-3 text-ivory">
             <div className="flex items-center gap-2">
               <Bot size={18} />
-              <span className="text-sm font-semibold">Assistente de Cadastro</span>
+              <div>
+                <p className="text-sm font-semibold leading-tight">Assistente HalfWay</p>
+                <p className="text-[11px] text-ivory/70 leading-tight">Python · MySQL pi_vagas</p>
+              </div>
             </div>
             <button
               type="button"
@@ -158,15 +202,15 @@ export function ChatbotWidget({ onFillForm, onRegistrationComplete }: ChatbotWid
           </div>
 
           <div className="flex flex-wrap gap-1.5 border-t border-taupe/70 bg-sand/40 px-3 py-2">
-            {QUICK_REPLIES.map((q) => (
+            {quickReplies.map((label) => (
               <button
-                key={q.label}
+                key={label}
                 type="button"
                 disabled={sending}
-                onClick={() => void sendText(q.message)}
+                onClick={() => void sendText(label)}
                 className="rounded-full border border-taupe bg-ivory px-2.5 py-1 text-xs font-medium text-navy hover:bg-hover transition-colors disabled:opacity-50"
               >
-                {q.label}
+                {label}
               </button>
             ))}
           </div>
@@ -176,7 +220,7 @@ export function ChatbotWidget({ onFillForm, onRegistrationComplete }: ChatbotWid
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Digite sua resposta..."
+              placeholder="Digite sua mensagem..."
               autoComplete="off"
               disabled={sending}
               className="flex-1 rounded-btn border border-taupe bg-canvas px-3 py-2 text-xs text-navy focus:border-slate focus:ring-2 focus:ring-slate/20"

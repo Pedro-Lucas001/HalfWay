@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { AppProvider, useApp } from './store';
 import { Navbar, type Page } from './components/Navbar';
 import { ToastHost } from './components/ToastHost';
+import { ChatbotWidget } from './components/ChatbotWidget';
 import { Login } from './views/Login';
 import { VisualizarVagas } from './views/VisualizarVagas';
 import { CriarNovaVaga } from './views/CriarNovaVaga';
@@ -11,7 +12,7 @@ import { Configuracoes } from './views/Configuracoes';
 import { Loader2 } from 'lucide-react';
 
 function AppContent() {
-  const { user, initializing } = useApp();
+  const { user, initializing, refreshVagas, pushToast } = useApp();
   const [page, setPage] = useState<Page>('visualizar-vagas');
 
   if (initializing) {
@@ -55,6 +56,17 @@ function AppContent() {
       <main key={page} className="anim-view">
         {renderPage()}
       </main>
+      <ChatbotWidget
+        contexto={{
+          autenticado: true,
+          empresa_email: user.email,
+          empresa_razao_social: user.razao_social,
+        }}
+        onVagasUpdated={async () => {
+          await refreshVagas();
+          pushToast('Lista de vagas sincronizada com o banco de dados.');
+        }}
+      />
       <ToastHost />
     </div>
   );

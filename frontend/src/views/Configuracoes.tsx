@@ -1,5 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useApp } from '../store';
+import { verificarSaudeChatbot } from '../services/api';
+import type { ChatbotHealth } from '../types';
 import { Button } from '../components/Button';
 import { Badge } from '../components/Badge';
 import { Building2, Server, RefreshCw, LogOut, CheckCircle2, AlertTriangle } from 'lucide-react';
@@ -19,9 +21,19 @@ export function Configuracoes() {
     pushToast,
   } = useApp();
   const [tab, setTab] = useState<SettingsTab>('sessao');
+  const [chatbotHealth, setChatbotHealth] = useState<ChatbotHealth | null>(null);
+
+  useEffect(() => {
+    void verificarSaudeChatbot().then(setChatbotHealth);
+  }, []);
 
   async function handleTestConnection() {
-    await Promise.all([refreshVagas(), refreshEmpresas()]);
+    const [, , health] = await Promise.all([
+      refreshVagas(),
+      refreshEmpresas(),
+      verificarSaudeChatbot(),
+    ]);
+    setChatbotHealth(health);
     pushToast('Verificação de conexão concluída.');
   }
 
@@ -33,17 +45,28 @@ export function Configuracoes() {
   const endpoints = [
     { path: '/api/index.php', desc: 'Autenticação de empresa (POST email, senha)', ok: !backendError },
     { path: '/api/cadastro.php', desc: 'Cadastro de empresa (POST razao_social, cnpj, email, telefone, senha)', ok: !backendError },
-    { path: '/api/chatbot_api.php', desc: 'Assistente virtual de cadastro (POST JSON)', ok: !backendError },
     { path: '/api/vagas.php', desc: 'CRUD de vagas da empresa logada (GET / POST / ?excluir=ID)', ok: !backendError },
     { path: '/api/empresas.php', desc: 'CRUD de empresas cadastradas (GET / POST / ?excluir=ID)', ok: empresasAvailable },
     { path: '/api/logout.php', desc: 'Encerramento da sessão PHP', ok: !backendError },
+    {
+      path: '/chatbot/chat',
+      desc: 'Assistente virtual em Python (Flask + MySQL pi_vagas)',
+      ok: Boolean(chatbotHealth?.ok),
+    },
+    {
+      path: '/chatbot/health (MySQL)',
+      desc: chatbotHealth?.database
+        ? `${chatbotHealth.database.host}:${chatbotHealth.database.port}/${chatbotHealth.database.name}`
+        : 'Conexão MySQL / phpMyAdmin do chatbot Python',
+      ok: Boolean(chatbotHealth?.database?.connected),
+    },
   ];
 
   return (
     <div className="anim-view max-w-4xl mx-auto px-4 sm:px-6 py-8">
       <h1 className="font-heading text-2xl font-bold text-navy mb-1">Configurações</h1>
       <p className="text-sm text-tmuted mb-6">
-        Informações da sessão autenticada e status da integração com o backend PHP.
+        Informações da sessão autenticada e status da integração com o backend PHP e chatbot Python.
       </p>
 
       <div className="flex flex-col sm:flex-row gap-6">
@@ -102,11 +125,11 @@ export function Configuracoes() {
                 <div className="flex items-center justify-between flex-wrap gap-3 pb-4 border-b border-taupe">
                   <div>
                     <h3 className="font-heading text-base font-bold text-navy">
-                      Proxy Vite → Backend PHP
+                      Proxy Vite → Backend PHP &amp; Chatbot Python
                     </h3>
                     <p className="text-xs text-tmuted mt-0.5">
-                      Requisições em <code>/api/*</code> são encaminhadas diretamente para os arquivos em{' '}
-                      <code>backend/</code> sem alterar o PHP.
+                      <code>/api/*</code> encaminha para <code>backend/</code> (PHP) e{' '}
+                      <code>/chatbot/*</code> encaminha para <code>chatbot/</code> (Python).
                     </p>
                   </div>
                   <Badge variant={backendError ? 'red' : 'green'}>

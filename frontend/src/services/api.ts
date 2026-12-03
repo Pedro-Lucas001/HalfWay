@@ -1,5 +1,7 @@
 import type {
   CadastroEmpresaPayload,
+  ChatbotContext,
+  ChatbotHealth,
   ChatbotResponse,
   Empresa,
   ModeloTrabalho,
@@ -9,9 +11,14 @@ import type {
 } from '../types';
 
 const API_BASE = (import.meta.env.VITE_API_BASE || '/api').replace(/\/+$/, '');
+const CHATBOT_BASE = (import.meta.env.VITE_CHATBOT_BASE || '/chatbot').replace(/\/+$/, '');
 
 function endpoint(path: string): string {
   return `${API_BASE}/${path.replace(/^\/+/, '')}`;
+}
+
+function chatbotEndpoint(path: string): string {
+  return `${CHATBOT_BASE}/${path.replace(/^\/+/, '')}`;
 }
 
 /**
@@ -361,24 +368,47 @@ export async function excluirEmpresa(
   return { ok: true, loggedOut: false, empresas: parsed.empresas };
 }
 
-export async function enviarMensagemChatbot(mensagem: string): Promise<ChatbotResponse> {
-  const response = await fetch(endpoint('chatbot_api.php'), {
+export async function enviarMensagemChatbot(
+  mensagem: string,
+  contexto?: ChatbotContext,
+): Promise<ChatbotResponse> {
+  const response = await fetch(chatbotEndpoint('chat'), {
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ mensagem }),
+    body: JSON.stringify({ mensagem, contexto: contexto ?? { autenticado: false } }),
   });
 
-  const raw = await response.text();
-  const fatal = detectBackendFatalOrDbError(raw);
-  if (fatal) {
-    throw new Error(fatal);
+  if (!response.ok) {
+    throw new Error(`Servidor do chatbot Python indisponível (HTTP ${response.status}).`);
   }
 
-  const data = JSON.parse(raw) as ChatbotResponse;
+  const data = (await response.json()) as ChatbotResponse;
   return {
-    resposta: fixMojibake(data.resposta || ''),
+    resposta: data.resposta || '',
+    intencao: data.intencao,
+    etapa: data.etapa ?? null,
     preencherFormulario: data.preencherFormulario ?? null,
     cadastroConcluido: Boolean(data.cadastroConcluido),
+    vagasAtualizadas: Boolean(data.vagasAtualizadas),
+    sugestoes: Array.isArray(data.sugestoes) ? data.sugestoes : undefined,
   };
+}
+
+export async function verificarSaudeChatbot(): Promise<ChatbotHealth> {
+  try {
+    const response = await fetch(chatbotEndpoint('health'), {
+      method: 'GET',
+      credentials: 'include',
+    });
+    if (!response.ok) {
+      return { ok: false, error: `HTTP ${response.status}` };
+    }
+    return (await response.json()) as ChatbotHealth;
+  } catch {
+    return {
+      ok: false,
+      error: 'Servidor Python não está rodando na porta configurada (padrão: http://localhost:5000).',
+    };
+  }
 }

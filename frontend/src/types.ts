@@ -51,13 +51,36 @@ export interface SessionUser {
   telefone?: string;
 }
 
+export interface ChatbotContext {
+  autenticado: boolean;
+  empresa_email?: string;
+  empresa_razao_social?: string;
+}
+
 /**
- * Contrato JSON de `backend/chatbot_api.php`.
+ * Contrato JSON do servidor Python (`chatbot/app.py` -> POST /chat).
  */
 export interface ChatbotResponse {
   resposta: string;
+  intencao?: string;
+  etapa?: string | null;
   preencherFormulario?: CadastroEmpresaPayload | null;
   cadastroConcluido?: boolean;
+  vagasAtualizadas?: boolean;
+  sugestoes?: string[];
+}
+
+export interface ChatbotHealth {
+  ok: boolean;
+  service?: string;
+  database?: {
+    connected: boolean;
+    host: string;
+    port: number;
+    name: string;
+    error?: string;
+  };
+  error?: string;
 }
 
 export interface ChatMessage {

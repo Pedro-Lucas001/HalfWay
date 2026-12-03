@@ -6,6 +6,7 @@ import { fileURLToPath, URL } from 'node:url';
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
   const backendTarget = (env.VITE_BACKEND_URL || 'http://localhost:8000').replace(/\/+$/, '');
+  const chatbotTarget = (env.VITE_CHATBOT_URL || 'http://localhost:5000').replace(/\/+$/, '');
   const backendUrl = new URL(backendTarget);
   const backendBasePath = backendUrl.pathname.replace(/\/+$/, '');
 
@@ -15,7 +16,12 @@ export default defineConfig(({ mode }) => {
       changeOrigin: true,
       rewrite: (path: string) => path.replace(/^\/api/, ''),
       cookiePathRewrite: '/',
-      configure: (proxy: { on: (event: string, cb: (proxyRes: { headers: Record<string, string | string[] | undefined> }) => void) => void }) => {
+      configure: (proxy: {
+        on: (
+          event: string,
+          cb: (proxyRes: { headers: Record<string, string | string[] | undefined> }) => void,
+        ) => void;
+      }) => {
         proxy.on('proxyRes', (proxyRes) => {
           const location = proxyRes.headers.location;
           if (typeof location === 'string') {
@@ -29,6 +35,12 @@ export default defineConfig(({ mode }) => {
           }
         });
       },
+    },
+    '/chatbot': {
+      target: chatbotTarget,
+      changeOrigin: true,
+      rewrite: (path: string) => path.replace(/^\/chatbot/, ''),
+      cookiePathRewrite: '/',
     },
   };
 
