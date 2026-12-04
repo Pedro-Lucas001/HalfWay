@@ -54,3 +54,31 @@ O Vite encaminha `/api/*` para o backend PHP e `/chatbot/*` para o chatbot Pytho
 - **Tela de Login / Cadastro:** guia o cadastro de empresa passo a passo (`Razão Social`, `CNPJ`, `E-mail`, `Telefone`, `Senha`), preenche automaticamente o formulário React, grava em `empresas` com hash `bcrypt` compatível com o `password_verify()` do PHP e consulta vagas abertas.
 - **Painel Autenticado:** permite listar/filtrar vagas (`Minhas vagas`, `Vagas remotas`, `Vagas abertas`), publicar uma nova vaga passo a passo (`Criar vaga`), encerrar/reabrir vagas (`Encerrar vaga #ID`, `Reabrir vaga #ID`) e exibir estatísticas reais (`Resumo`).
 - **Histórico:** registra todas as interações na tabela `chat_historico` do banco `pi_vagas`.
+
+## Deploy na Vercel (Projetos Separados)
+
+> A Vercel não hospeda banco de dados MySQL. Antes do deploy, crie um banco MySQL na nuvem (ex.: **Aiven**, **TiDB Cloud**, **Railway** ou **Clever Cloud**) e importe `backend/database/pi_vagas_limpo.sql` (ou `pi_vagas.sql`).
+
+### 1. Projeto do Chatbot Python (`chatbot/`)
+1. Na Vercel, clique em **Add New → Project** e importe `Pedro-Lucas001/HalfWay`.
+2. Em **Root Directory**, selecione `chatbot`.
+3. Em **Environment Variables**, configure:
+   - `DB_HOST`, `DB_PORT` (ex.: `3306`), `DB_NAME` (`pi_vagas`), `DB_USER`, `DB_PASS`
+   - `DB_SSL=true` *(se o provedor MySQL exigir TLS)*
+   - `FLASK_SECRET_KEY` *(uma string aleatória longa)*
+4. Clique em **Deploy** e teste `https://<seu-chatbot>.vercel.app/health`.
+
+### 2. Projeto do Backend PHP (`backend/`)
+1. Na Vercel, clique em **Add New → Project** e importe novamente `Pedro-Lucas001/HalfWay`.
+2. Em **Root Directory**, selecione `backend`.
+3. Em **Environment Variables**, configure as mesmas variáveis do banco:
+   - `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASS`, `DB_SSL=true`
+4. Clique em **Deploy**. O `backend/config/conexao.php` ativa automaticamente sessões PHP persistidas na tabela `php_sessions` do MySQL e cabeçalhos CORS quando rodando na Vercel (mantendo `localhost`/`root` para o XAMPP local).
+
+### 3. Conectar o Frontend às URLs da Vercel
+No `frontend/.env` (ou nas Environment Variables do projeto `frontend/` na Vercel), configure:
+```env
+VITE_API_BASE=https://<seu-backend>.vercel.app
+VITE_CHATBOT_BASE=https://<seu-chatbot>.vercel.app
+```
+

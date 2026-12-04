@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import ssl
 from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Any, Iterator
@@ -17,15 +18,18 @@ class DbConfig:
     name: str
     user: str
     password: str
+    use_ssl: bool = False
 
     @classmethod
     def from_env(cls) -> "DbConfig":
+        ssl_raw = os.getenv("DB_SSL", "").strip().lower()
         return cls(
             host=os.getenv("DB_HOST", "localhost"),
             port=int(os.getenv("DB_PORT", "3306")),
             name=os.getenv("DB_NAME", "pi_vagas"),
             user=os.getenv("DB_USER", "root"),
             password=os.getenv("DB_PASS", ""),
+            use_ssl=ssl_raw in {"1", "true", "yes", "required"},
         )
 
 
@@ -47,17 +51,20 @@ class MySQLRepository:
     def _connect(self) -> Iterator[pymysql.connections.Connection]:
         conn = None
         try:
-            conn = pymysql.connect(
-                host=self.config.host,
-                port=self.config.port,
-                user=self.config.user,
-                password=self.config.password,
-                database=self.config.name,
-                charset="utf8mb4",
-                cursorclass=DictCursor,
-                autocommit=True,
-                connect_timeout=4,
-            )
+            connect_kwargs: dict[str, Any] = {
+                "host": self.config.host,
+                "port": self.config.port,
+                "user": self.config.user,
+                "password": self.config.password,
+                "database": self.config.name,
+                "charset": "utf8mb4",
+                "cursorclass": DictCursor,
+                "autocommit": True,
+                "connect_timeout": 5,
+            }
+            if self.config.use_ssl:
+                connect_kwargs["ssl"] = ssl.create_default_context()
+            conn = pymysql.connect(**connect_kwargs)
             yield conn
         except pymysql.MySQLError as exc:
             raise DatabaseError(f"Erro na conexão com o banco '{self.config.name}': {exc}") from exc

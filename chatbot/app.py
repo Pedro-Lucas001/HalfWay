@@ -6,30 +6,33 @@ from pathlib import Path
 from typing import Any
 
 from dotenv import load_dotenv
-from flask import Flask, jsonify, make_response, request
+from flask import Flask, jsonify, request, session
 
 from db import DatabaseError, DbConfig, MySQLRepository
 from engine import ChatbotEngine
 
 load_dotenv(Path(__file__).resolve().parent / ".env")
 
-SESSION_COOKIE = "halfway_chat_session"
-
 
 def create_app(repo: MySQLRepository | None = None) -> Flask:
     app = Flask(__name__)
     app.secret_key = os.getenv("FLASK_SECRET_KEY", "halfway-chatbot-dev-secret")
 
+    is_vercel = bool(os.getenv("VERCEL"))
+    app.config["SESSION_COOKIE_NAME"] = "halfway_chat_session"
+    app.config["SESSION_COOKIE_HTTPONLY"] = True
+    app.config["SESSION_COOKIE_SAMESITE"] = "None" if is_vercel else "Lax"
+    app.config["SESSION_COOKIE_SECURE"] = is_vercel
+
     repository = repo or MySQLRepository(DbConfig.from_env())
     engine = ChatbotEngine(repository)
-    # Estado conversacional em memória indexado por sessao_id (cookie)
-    session_states: dict[str, dict[str, Any]] = {}
 
-    def get_session_id() -> tuple[str, bool]:
-        sid = request.cookies.get(SESSION_COOKIE)
-        if sid:
-            return sid, False
-        return secrets.token_hex(16), True
+    def get_session_id() -> str:
+        sid = session.get("sid")
+        if not isinstance(sid, str) or not sid:
+            sid = secrets.token_hex(16)
+            session["sid"] = sid
+        return sid
 
     @app.after_request
     def add_cors_headers(response):
@@ -39,7 +42,18 @@ def create_app(repo: MySQLRepository | None = None) -> Flask:
             response.headers["Access-Control-Allow-Credentials"] = "true"
             response.headers["Access-Control-Allow-Headers"] = "Content-Type"
             response.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
+            response.headers["Vary"] = "Origin"
         return response
+
+    @app.route("/", methods=["GET"])
+    def root():
+        return jsonify(
+            {
+                "ok": True,
+                "service": "halfway-chatbot-python",
+                "endpoints": ["/health", "/chat", "/history", "/reset"],
+            }
+        )
 
     @app.route("/health", methods=["GET"])
     def health():
@@ -61,28 +75,29 @@ def create_app(repo: MySQLRepository | None = None) -> Flask:
         mensagem = str(payload.get("mensagem") or "")
         contexto = payload.get("contexto") if isinstance(payload.get("contexto"), dict) else {}
 
-        sid, is_new = get_session_id()
-        estado = session_states.setdefault(sid, {})
+        sid = get_session_id()
+        estado: dict[str, Any] = dict(session.get("estado") or {})
         result = engine.processar(sid, mensagem, estado, contexto)
 
-        resp = make_response(jsonify(result))
-        if is_new:
-            resp.set_cookie(SESSION_COOKIE, sid, httponly=True, samesite="Lax", path="/")
-        return resp
+        session["estado"] = estado
+        session.modified = True
+        return jsonify(result)
 
     @app.route("/history", methods=["GET"])
     def history():
-        sid, _ = get_session_id()
+        sid = get_session_id()
         try:
             items = repository.listar_historico(sid)
             return jsonify({"ok": True, "sessao_id": sid, "mensagens": items})
         except DatabaseError as exc:
             return jsonify({"ok": False, "mensagens": [], "error": str(exc)}), 503
 
-    @app.route("/reset", methods=["POST"])
+    @app.route("/reset", methods=["POST", "OPTIONS"])
     def reset():
-        sid, _ = get_session_id()
-        session_states.pop(sid, None)
+        if request.method == "OPTIONS":
+            return ("", 204)
+        session.pop("estado", None)
+        session.modified = True
         return jsonify({"ok": True})
 
     return app
