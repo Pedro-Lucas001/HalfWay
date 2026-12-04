@@ -1,5 +1,5 @@
 <?php
-require __DIR__ . 'config/conexao.php';
+require __DIR__ . '/config/conexao.php';
 
 if (!isset($_SESSION['empresa_id'])) {
     header('Location: index.php');
@@ -67,14 +67,14 @@ $empresas = $pdo->query("SELECT id, razao_social, cnpj, email, telefone FROM emp
     <nav class="navbar">
         <div><strong>Sistema Empresarial</strong> | <?= htmlspecialchars($_SESSION['empresa_nome']) ?></div>
         <div>
-            <a href="painel.php">Itens e Serviços</a>
+            <a href="vagas.php">Itens e Serviços</a>
             <a href="empresas.php">Empresas</a>
             <a href="logout.php">Sair</a>
         </div>
     </nav>
 
     <div class="card card-wide">
-        <h2>CRUD de Empresas Cadastradas</h2>
+        <h2>Empresas Cadastradas</h2>
         <p class="subtitle">Visualize, edite ou remova cadastros empresariais</p>
 
         <?php if ($empresaEditando): ?>

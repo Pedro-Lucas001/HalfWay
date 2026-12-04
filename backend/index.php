@@ -1,4 +1,8 @@
 <?php
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+
 require __DIR__ . '/config/conexao.php';
 
 $erro = '';
@@ -17,7 +21,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         header('Location: vagas.php');
         exit;
     } else {
-        $erro = "E-mail ou senha invÃ¡lidos.";
+        $erro = "E-mail ou senha inválidos.";
     }
 }
 ?>

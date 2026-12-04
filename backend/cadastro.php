@@ -1,4 +1,104 @@
 <?php
+// Executa o chatbot sob demanda pelo PHP, sem iniciar um servidor Flask.
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && stripos($_SERVER['CONTENT_TYPE'] ?? '', 'application/json') !== false) {
+    header('Content-Type: application/json; charset=utf-8');
+
+    if (session_status() === PHP_SESSION_NONE) {
+        session_start();
+    }
+
+    $responder = static function (array $dados, int $status = 200): void {
+        http_response_code($status);
+        echo json_encode($dados, JSON_UNESCAPED_UNICODE);
+        exit;
+    };
+
+    try {
+        $input = json_decode(file_get_contents('php://input'), true, 512, JSON_THROW_ON_ERROR);
+    } catch (JsonException $e) {
+        $responder(['resposta' => 'A mensagem enviada é inválida.'], 400);
+    }
+
+    if (!is_array($input)) {
+        $responder(['resposta' => 'A mensagem enviada é inválida.'], 400);
+    }
+
+    $modo = $input['modo'] ?? 'cadastro';
+    if (!in_array($modo, ['cadastro', 'vagas'], true)) {
+        $responder(['resposta' => 'Modo de conversa inválido.'], 400);
+    }
+
+    if ($modo === 'vagas' && empty($_SESSION['empresa_id'])) {
+        $responder(['resposta' => 'Sessão expirada. Faça login novamente.'], 401);
+    }
+
+    $mensagem = $input['mensagem'] ?? '';
+    if (!is_string($mensagem)) {
+        $responder(['resposta' => 'A mensagem enviada é inválida.'], 400);
+    }
+
+    $chaveSessao = "bot_estado_{$modo}";
+    $estado = $_SESSION[$chaveSessao] ?? null;
+    $campoDicionario = $modo === 'cadastro' ? 'dados' : 'rascunho';
+    if (is_array($estado) && array_key_exists($campoDicionario, $estado) && $estado[$campoDicionario] === []) {
+        $estado[$campoDicionario] = new stdClass();
+    } elseif ($estado instanceof stdClass && property_exists($estado, $campoDicionario) && $estado->{$campoDicionario} === []) {
+        $estado->{$campoDicionario} = new stdClass();
+    }
+
+    $payload = [
+        'modo'       => $modo,
+        'mensagem'   => $mensagem,
+        'sessao_id'  => session_id(),
+        'empresa_id' => $_SESSION['empresa_id'] ?? null,
+        'estado'     => $estado
+    ];
+
+    $scriptPython = __DIR__ . DIRECTORY_SEPARATOR . 'chatbot_python' . DIRECTORY_SEPARATOR . 'bot_pi.py';
+    $pythonExecutavel = getenv('BOT_PYTHON') ?: 'python';
+    $process = proc_open([$pythonExecutavel, $scriptPython], [
+        0 => ['pipe', 'r'],
+        1 => ['pipe', 'w'],
+        2 => ['pipe', 'w']
+    ], $pipes, dirname($scriptPython));
+
+    if (!is_resource($process)) {
+        error_log('Não foi possível iniciar o processo do chatbot Python.');
+        $responder(['resposta' => 'Não foi possível iniciar o assistente.'], 500);
+    }
+
+    fwrite($pipes[0], json_encode($payload, JSON_UNESCAPED_UNICODE));
+    fclose($pipes[0]);
+    $saida = stream_get_contents($pipes[1]);
+    $erroPython = stream_get_contents($pipes[2]);
+    fclose($pipes[1]);
+    fclose($pipes[2]);
+    $codigoSaida = proc_close($process);
+
+    $resposta = json_decode($saida);
+    if ($codigoSaida !== 0 || !($resposta instanceof stdClass) || !isset($resposta->resposta)) {
+        error_log(sprintf(
+            'Falha no chatbot Python (código %s, saída %d bytes): %s',
+            var_export($codigoSaida, true),
+            strlen($saida),
+            trim($erroPython)
+        ));
+        $responder(['resposta' => 'O assistente não conseguiu processar a mensagem. Tente novamente.'], 500);
+    }
+
+    if (property_exists($resposta, 'estado')) {
+        if ($resposta->estado === null) {
+            unset($_SESSION[$chaveSessao]);
+        } else {
+            $_SESSION[$chaveSessao] = $resposta->estado;
+        }
+        unset($resposta->estado);
+    }
+
+    $responder((array) $resposta);
+}
+?>
+<?php
 require __DIR__ . '/config/conexao.php';
 
 $mensagem = '';
@@ -43,7 +143,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Cadastro de Empresa - PI Vagas</title>
-    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/style.css?v=3">
 </head>
 <body>
     <div class="auth-wrapper">
@@ -93,7 +193,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <!-- Botão Flutuante e Janela do Chatbot -->
     <button type="button" class="chat-toggle-btn" id="btn-abrir-chat">💬 Assistente Virtual</button>
 
-    <div class="chat-widget" id="chat-widget">
+    <div class="chat-widget hidden" id="chat-widget">
         <div class="chat-header">
             <strong>🤖 Assistente PI Vagas</strong>
             <button type="button" id="btn-fechar-chat" title="Minimizar">✕</button>
@@ -131,7 +231,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         function adicionarMensagem(texto, tipo) {
             const div = document.createElement('div');
             div.className = `msg ${tipo === 'usuario' ? 'msg-user' : 'msg-bot'}`;
-            div.innerHTML = texto.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+            String(texto).split(/(\*\*.*?\*\*)/g).forEach((trecho) => {
+                if (trecho.startsWith('**') && trecho.endsWith('**')) {
+                    const destaque = document.createElement('strong');
+                    destaque.textContent = trecho.slice(2, -2);
+                    div.appendChild(destaque);
+                } else {
+                    div.appendChild(document.createTextNode(trecho));
+                }
+            });
             chatMessages.appendChild(div);
             chatMessages.scrollTop = chatMessages.scrollHeight;
         }
@@ -141,10 +249,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             chatInput.value = '';
 
             try {
-                const res = await fetch('chatbot_api.php', {
+                const res = await fetch('cadastro.php', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ mensagem: texto })
+                    body: JSON.stringify({ modo: 'cadastro', mensagem: texto })
                 });
                 const data = await res.json();
                 adicionarMensagem(data.resposta, 'bot');

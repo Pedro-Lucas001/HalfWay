@@ -1,4 +1,4 @@
-﻿* {
+* {
     box-sizing: border-box;
     margin: 0;
     padding: 0;
@@ -370,4 +370,120 @@ tr:hover {
 
 .chat-input-area button:hover {
     background-color: #cf5b1b;
+}
+/* === Correção de alinhamento dos cards e tabela de vagas === */
+.container {
+    width: 100%;
+    max-width: 1040px;
+    margin: 28px auto;
+    padding: 0 20px;
+    box-sizing: border-box;
+}
+
+.container .card {
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    margin-bottom: 24px;
+}
+
+.table-wrapper {
+    width: 100%;
+    overflow-x: auto;
+}
+
+#tabela-vagas {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: auto;
+}
+
+#tabela-vagas th,
+#tabela-vagas td {
+    padding: 12px 14px;
+    vertical-align: middle;
+    white-space: nowrap;
+}
+
+#tabela-vagas td:nth-child(2) {
+    white-space: normal;
+}
+
+#tabela-vagas .actions-row {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: nowrap;
+}
+
+#tabela-vagas .actions-row .btn {
+    padding: 7px 12px;
+    font-size: 0.85rem;
+    width: auto;
+}
+/* === FORÇA ALINHAMENTO PERFEITO DOS CARDS E TABELA === */
+.container {
+    display: block !important;
+    width: 100% !important;
+    max-width: 1040px !important;
+    margin: 28px auto !important;
+    padding: 0 20px !important;
+    box-sizing: border-box !important;
+}
+
+.container > .card {
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+    margin-bottom: 24px !important;
+    box-sizing: border-box !important;
+}
+
+.table-wrapper {
+    width: 100% !important;
+    max-width: 100% !important;
+    overflow-x: auto !important;
+}
+
+#tabela-vagas {
+    width: 100% !important;
+    max-width: 100% !important;
+    border-collapse: collapse !important;
+}
+
+#tabela-vagas th,
+#tabela-vagas td {
+    padding: 10px 12px !important;
+    vertical-align: middle !important;
+}
+
+#tabela-vagas .actions-row {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    gap: 8px !important;
+    flex-wrap: nowrap !important;
+}
+
+#tabela-vagas .actions-row .btn {
+    width: auto !important;
+    padding: 6px 12px !important;
+    font-size: 0.85rem !important;
+    margin: 0 !important;
+}
+/* === ESPAÇAMENTO LIVRE À DIREITA PARA O ASSISTENTE VIRTUAL === */
+@media (min-width: 1280px) {
+    .container {
+        margin-left: 60px !important;
+        margin-right: auto !important;
+    }
+}
+/* === CENTRALIZA O CONTAINER NOVAMENTE === */
+@media (min-width: 1280px) {
+    .container {
+        margin: 28px auto !important;
+    }
 }
