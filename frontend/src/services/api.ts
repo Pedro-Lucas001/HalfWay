@@ -75,6 +75,10 @@ function parseVagaStatus(raw: string): VagaStatus {
 }
 
 function extractCompanyNameFromNavbar(doc: Document): string {
+  const brandSpan = doc.querySelector('.navbar .brand span');
+  if (brandSpan && (brandSpan.textContent || '').trim()) {
+    return fixMojibake(brandSpan.textContent || '') || 'Empresa';
+  }
   const navDiv = doc.querySelector('.navbar > div');
   if (!navDiv) return 'Empresa';
   const fullText = (navDiv.textContent || '').trim();
@@ -97,12 +101,15 @@ function parseVagasPage(html: string): VagasPageResult {
   }
 
   const doc = parseHtml(html);
-  const formVagas = doc.querySelector('#form-vagas');
+  const formVagas = doc.querySelector('#form-vaga, #form-vagas');
   if (!formVagas) {
     return { authenticated: false, vagas: [] };
   }
 
   const razaoSocial = extractCompanyNameFromNavbar(doc);
+  const headerRow = doc.querySelector('table thead tr');
+  const defaultDescricao = fixMojibake(headerRow?.getAttribute('data-descricao') || '');
+
   const rows = Array.from(doc.querySelectorAll('table tbody tr'));
   const vagas: Vaga[] = [];
 
@@ -110,19 +117,32 @@ function parseVagasPage(html: string): VagasPageResult {
     const cells = Array.from(row.querySelectorAll('td'));
     if (cells.length < 6) continue;
 
-    const editLink = cells[5].querySelector('a[href*="editar="]')?.getAttribute('href') || '';
-    const deleteLink = cells[5].querySelector('a[href*="excluir="]')?.getAttribute('href') || '';
+    const actionsCell = cells[cells.length - 1];
+    const editLink = actionsCell.querySelector('a[href*="editar="]')?.getAttribute('href') || '';
+    const deleteLink = actionsCell.querySelector('a[href*="excluir="]')?.getAttribute('href') || '';
     const idMatch = editLink.match(/editar=(\d+)/) || deleteLink.match(/excluir=(\d+)/);
-    const id = idMatch ? Number.parseInt(idMatch[1], 10) : NaN;
+
+    let id = idMatch ? Number.parseInt(idMatch[1], 10) : NaN;
+    if (!Number.isFinite(id)) {
+      const idCellMatch = (cells[0].textContent || '').trim().match(/(\d+)/);
+      id = idCellMatch ? Number.parseInt(idCellMatch[1], 10) : NaN;
+    }
     if (!Number.isFinite(id)) continue;
+
+    const hasQtdColumn = cells.length >= 7;
+    const salarioCellText = hasQtdColumn ? cells[4].textContent || '' : cells[2].textContent || '';
+    const statusCellText = hasQtdColumn ? cells[5].textContent || '' : cells[3].textContent || '';
+    const descricaoCellText = hasQtdColumn
+      ? defaultDescricao
+      : fixMojibake(cells[4].textContent || '');
 
     vagas.push({
       id,
-      titulo: fixMojibake(cells[0].textContent || ''),
-      modelo: parseModelo(cells[1].textContent || ''),
-      salario: parseSalario(cells[2].textContent || ''),
-      status: parseVagaStatus(cells[3].textContent || ''),
-      descricao: fixMojibake(cells[4].textContent || ''),
+      titulo: fixMojibake(cells[1].textContent || ''),
+      modelo: parseModelo(cells[2].textContent || ''),
+      salario: parseSalario(salarioCellText),
+      status: parseVagaStatus(statusCellText),
+      descricao: descricaoCellText,
     });
   }
 
